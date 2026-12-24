@@ -623,8 +623,18 @@
             return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
         }
 
+        function formatRibuanInput(el) {
+            const raw = String(el.value || '').replace(/\D/g, '');
+            el.value = raw ? Number(raw).toLocaleString('id-ID') : '';
+        }
+
+        function parseNominal(val) {
+            return Number(String(val || '').replace(/\D/g, '')) || 0;
+        }
+
         function showToast(msg, type = 'success') {
             const container = document.getElementById('toast-container');
+            if (!container) return;
             const el = document.createElement('div');
             const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
             el.className = `${bg} text-white px-4 py-2.5 rounded-2xl shadow-lg text-sm font-medium flex items-center gap-2 pointer-events-auto animate-fade-in`;
@@ -1050,8 +1060,15 @@
             `;
         }
 
+        function deleteTx(id) {
+            state.transactions = state.transactions.filter(t => t.id !== id);
+            saveState();
+            showToast('Transaksi dihapus', 'info');
+            navigate(currentPage);
+        }
+
         function filterPOSMenu(q) {
-            const term = q.toLowerCase();
+            const term = (q || '').toLowerCase();
             const grid = document.getElementById('pos-menu-grid');
             if (!grid) return;
             const filtered = state.menu.filter(m => m.name.toLowerCase().includes(term));
@@ -1088,110 +1105,43 @@
                 showToast('Keranjang masih kosong!', 'error');
                 return;
             }
-            const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
-            openModal(`Pembayaran (${method})`, `
-                <form onsubmit="processCheckout(event, '${method}')" class="space-y-4">
-                    <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1.5 text-sm">
-                        <div class="flex justify-between text-slate-600"><span>Subtotal (${cart.reduce((s,c)=>s+c.qty,0)} item)</span><b>${rp(subtotal)}</b></div>
-                        <div class="flex justify-between items-center text-slate-600">
-                            <span>Diskon (%)</span>
-                            <input id="co-disc" type="number" min="0" max="100" value="0" oninput="updateCheckoutCalc(${subtotal})" class="w-20 px-2 py-1 rounded-lg border border-slate-200 text-right text-xs font-bold bg-white">
+            const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+            openModal(`Pembayaran ${method}`, `
+                <form onsubmit="finishCheckoutPOS(event, '${method}')" class="space-y-4">
+                    <div class="p-4 rounded-2xl theme-bg-soft flex justify-between items-center">
+                        <span class="text-xs font-semibold">Total Tagihan</span>
+                        <b class="text-xl">${rp(total)}</b>
+                    </div>
+                    ${method === 'Tunai' ? `
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Uang Diterima (Rp)</label>
+                            <input id="pos-pay-amount" type="text" inputmode="numeric" value="${total.toLocaleString('id-ID')}" oninput="formatRibuanInput(this);updatePOSChange(${total});" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base font-bold">
+                            <p id="pos-change-label" class="text-xs font-bold text-emerald-600 mt-1.5">Kembalian: Rp 0</p>
                         </div>
-                        <div class="flex justify-between font-extrabold text-base pt-2 border-t border-slate-200">
-                            <span>Total Tagihan</span>
-                            <span id="co-total-display" class="theme-text-primary">${rp(subtotal)}</span>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2">
-                        <label class="block text-xs font-bold text-slate-700">Uang Diterima (Rp)</label>
-                        <input id="co-paid" type="number" value="" placeholder="Ketik nominal uang diterima..." oninput="updateCheckoutCalc(${subtotal})" required class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-lg font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                        <div class="grid grid-cols-4 gap-1.5 pt-1">
-                            <button type="button" onclick="setPaidQuick(${subtotal}, 'exact')" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Uang Pas</button>
-                            <button type="button" onclick="setPaidQuick(20000, 'fixed')" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">20rb</button>
-                            <button type="button" onclick="setPaidQuick(50000, 'fixed')" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">50rb</button>
-                            <button type="button" onclick="setPaidQuick(100000, 'fixed')" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">100rb</button>
-                        </div>
-                    </div>
-
-                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
-                        <span id="co-change-label" class="text-xs font-bold text-emerald-700">Kembalian</span>
-                        <span id="co-change-display" class="text-xl font-extrabold text-emerald-700">Rp 0</span>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pelanggan (Opsional)</label>
-                        <input id="co-cust" type="text" placeholder="Umum" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
-                    </div>
-
-                    <button type="submit" class="w-full py-3 rounded-2xl theme-btn-primary text-sm font-bold flex items-center justify-center gap-2 shadow-md">
-                        <i data-lucide="check-circle" class="w-4 h-4"></i> Konfirmasi & Buat Nota
-                    </button>
+                    ` : `<p class="text-xs text-slate-500 text-center py-2">Pastikan pelanggan sudah menyelesaikan scan QRIS sebesar <b>${rp(total)}</b>.</p>`}
+                    <button type="submit" class="w-full py-3 rounded-xl theme-btn-primary text-sm font-bold">Konfirmasi & Buat Struk</button>
                 </form>
             `);
-            updateCheckoutCalc(subtotal);
         }
 
-        function setPaidQuick(val, mode) {
-            const disc = Number(document.getElementById('co-disc')?.value) || 0;
-            const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
-            const finalTotal = Math.max(0, subtotal - Math.round((subtotal * disc) / 100));
-            const input = document.getElementById('co-paid');
-            if (!input) return;
-            input.value = mode === 'exact' ? finalTotal : val;
-            updateCheckoutCalc(subtotal);
+        function updatePOSChange(total) {
+            const input = document.getElementById('pos-pay-amount');
+            const label = document.getElementById('pos-change-label');
+            if (!input || !label) return;
+            const pay = parseNominal(input.value);
+            const change = pay - total;
+            label.textContent = change >= 0 ? `Kembalian: ${rp(change)}` : `Kurang: ${rp(Math.abs(change))}`;
+            label.className = `text-xs font-bold mt-1.5 ${change >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
         }
 
-        function updateCheckoutCalc(subtotal) {
-            const disc = Math.min(100, Math.max(0, Number(document.getElementById('co-disc')?.value) || 0));
-            const finalTotal = Math.max(0, subtotal - Math.round((subtotal * disc) / 100));
-            const paid = Number(document.getElementById('co-paid')?.value) || 0;
-            const change = paid - finalTotal;
-
-            const totEl = document.getElementById('co-total-display');
-            const chgLabel = document.getElementById('co-change-label');
-            const chgEl = document.getElementById('co-change-display');
-            if (totEl) totEl.textContent = rp(finalTotal);
-            if (chgLabel && chgEl) {
-                if (!document.getElementById('co-paid')?.value) {
-                    chgLabel.textContent = 'Kembalian';
-                    chgLabel.className = 'text-xs font-bold text-slate-500';
-                    chgEl.textContent = 'Rp 0';
-                    chgEl.className = 'text-xl font-extrabold text-slate-400';
-                } else if (change >= 0) {
-                    chgLabel.textContent = 'Kembalian';
-                    chgLabel.className = 'text-xs font-bold text-emerald-700';
-                    chgEl.textContent = rp(change);
-                    chgEl.className = 'text-xl font-extrabold text-emerald-700';
-                } else {
-                    chgLabel.textContent = 'Kurang Bayar';
-                    chgLabel.className = 'text-xs font-bold text-rose-600';
-                    chgEl.textContent = rp(Math.abs(change));
-                    chgEl.className = 'text-xl font-extrabold text-rose-600';
-                }
-            }
-        }
-
-        function processCheckout(e, method) {
+        function finishCheckoutPOS(e, method) {
             e.preventDefault();
-            if (!cart.length) return;
-            const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
-            const discPct = Math.min(100, Math.max(0, Number(document.getElementById('co-disc')?.value) || 0));
-            const discAmt = Math.round((subtotal * discPct) / 100);
-            const finalTotal = Math.max(0, subtotal - discAmt);
-            const paid = Number(document.getElementById('co-paid')?.value) || 0;
-            if (paid < finalTotal) {
-                showToast('Uang diterima kurang dari total tagihan!', 'error');
-                return;
-            }
-            const change = paid - finalTotal;
-            const customer = (document.getElementById('co-cust')?.value || '').trim() || 'Umum';
-            const now = new Date();
-            const invNo = 'INV-' + now.getFullYear().toString().slice(-2) + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0') + '-' + String(Math.floor(100 + Math.random()*900));
-            const dateTimeStr = now.toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
-            const itemsCopy = [...cart];
+            const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+            const payInput = document.getElementById('pos-pay-amount');
+            const paid = method === 'Tunai' && payInput ? parseNominal(payInput.value) : total;
+            const change = Math.max(0, paid - total);
+            const summaryText = cart.map(c => `${c.name} (${c.qty}x)`).join(', ');
 
-            const summaryText = itemsCopy.map(c => `${c.name} (${c.qty}x)`).join(', ');
             state.transactions.unshift({
                 id: 'tx_' + Date.now(),
                 date: todayStr(),
@@ -1199,99 +1149,31 @@
                 method,
                 category: 'Penjualan POS',
                 item: summaryText,
-                amount: finalTotal,
-                note: `${invNo} • ${customer}`
+                amount: total,
+                note: method === 'Tunai' ? `Bayar ${rp(paid)}` : 'QRIS Kasir'
             });
             saveState();
-            cart = [];
 
             const waLines = [
                 `*${state.store.name}*`,
                 `${state.store.address}`,
-                `No: ${invNo} | ${dateTimeStr}`,
-                `Pelanggan: ${customer}`,
                 `-----------------------------`,
-                ...itemsCopy.map(c => `${c.name} x${c.qty} = ${rp(c.price * c.qty)}`),
+                ...cart.map(c => `${c.name} x${c.qty} = ${rp(c.price * c.qty)}`),
                 `-----------------------------`,
-                `Subtotal: ${rp(subtotal)}`,
-                ...(discPct > 0 ? [`Diskon (${discPct}%): -${rp(discAmt)}`] : []),
-                `*TOTAL: ${rp(finalTotal)}*`,
-                `Bayar (${method}): ${rp(paid)}`,
-                `Kembalian: ${rp(change)}`,
+                `*TOTAL: ${rp(total)}*`,
+                `Metode: ${method}`,
+                ...(method === 'Tunai' ? [`Bayar: ${rp(paid)}`, `Kembali: ${rp(change)}`] : []),
                 `Terima kasih sudah berbelanja! 🍹`
             ].join('\n');
 
-            showToast(`Transaksi ${method} berhasil!`);
-            openModal('Nota Pembayaran', `
-                <div id="printable-receipt" class="bg-white rounded-3xl border border-slate-200 text-slate-900 overflow-hidden shadow-sm">
-                    <!-- Header Nota Modern dengan Logo -->
-                    <div class="theme-hero px-5 py-4 text-white flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
-                                <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M36 6L32 22" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
-                                    <path d="M22 18C22 11 29 9 30 9C30 15 26 19 22 18Z" fill="#4ade80"/>
-                                    <circle cx="44" cy="20" r="7" fill="#fef08a" stroke="#f97316" stroke-width="2"/>
-                                    <path d="M18 30C24 27 30 33 36 30C41 27.5 44 29 46 30L42 52C41.5 54.5 39.5 56 37 56H27C24.5 56 22.5 54.5 22 52L18 30Z" fill="#fb923c"/>
-                                    <path d="M15 22H49L43.5 53C43 56 40.5 58 37.5 58H26.5C23.5 58 21 56 20.5 53L15 22Z" stroke="#ffffff" stroke-width="2.8" stroke-linejoin="round"/>
-                                    <path d="M13 22H51" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
-                                </svg>
-                            </div>
-                            <div class="text-left">
-                                <h4 class="font-extrabold text-base leading-tight tracking-tight">${state.store.name}</h4>
-                                <p class="text-[10px] text-white/85">${state.store.address}</p>
-                            </div>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-full bg-emerald-400/25 border border-white/30 text-[10px] font-extrabold tracking-wider uppercase">LUNAS</span>
-                    </div>
-
-                    <div class="p-5 space-y-3">
-                        <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                            <div><span class="text-slate-400 block">No. Nota</span><b class="text-slate-800">${invNo}</b></div>
-                            <div class="text-right"><span class="text-slate-400 block">Waktu</span><b class="text-slate-800">${dateTimeStr}</b></div>
-                            <div><span class="text-slate-400 block">Pelanggan</span><b class="text-slate-800">${customer}</b></div>
-                            <div class="text-right"><span class="text-slate-400 block">Pembayaran</span><b class="text-slate-800">${method}</b></div>
-                        </div>
-
-                        <!-- Rincian Item -->
-                        <div class="divide-y divide-dashed divide-slate-200 text-xs">
-                            ${itemsCopy.map(c => `
-                                <div class="py-2 flex items-center justify-between gap-2">
-                                    <div>
-                                        <p class="font-bold text-slate-800">${c.name}</p>
-                                        <p class="text-[10px] text-slate-400">${c.qty} x ${rp(c.price)}</p>
-                                    </div>
-                                    <span class="font-bold text-slate-900">${rp(c.price * c.qty)}</span>
-                                </div>
-                            `).join('')}
-                        </div>
-
-                        <!-- Ringkasan Pembayaran -->
-                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-1.5 text-xs">
-                            <div class="flex justify-between text-slate-600"><span>Subtotal</span><span class="font-semibold">${rp(subtotal)}</span></div>
-                            ${discPct > 0 ? `<div class="flex justify-between text-rose-600"><span>Diskon (${discPct}%)</span><span class="font-semibold">-${rp(discAmt)}</span></div>` : ''}
-                            <div class="flex justify-between font-extrabold text-sm pt-2 border-t border-slate-200 text-slate-900">
-                                <span>Total Tagihan</span>
-                                <span>${rp(finalTotal)}</span>
-                            </div>
-                            <div class="flex justify-between text-slate-600 pt-1"><span>Uang Diterima</span><span class="font-semibold">${rp(paid)}</span></div>
-                            <div class="flex justify-between items-center bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl text-emerald-700 font-extrabold text-sm mt-1">
-                                <span>Kembalian</span>
-                                <span>${rp(change)}</span>
-                            </div>
-                        </div>
-
-                        <p class="text-center text-[10px] text-slate-400 pt-1">Terima kasih atas kunjungan Anda!<br>Segar Alami Setiap Hari 🍹</p>
-                    </div>
-                </div>
+            cart = [];
+            showToast(`Transaksi ${method} berhasil dicatat!`);
+            openModal('Struk Digital', `
+                <div id="printable-receipt" class="bg-slate-50 p-4 rounded-2xl text-xs font-mono whitespace-pre-wrap border border-slate-200">${waLines}</div>
                 <div class="grid grid-cols-3 gap-2 mt-4">
-                    <button onclick="window.print()" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-800">
-                        <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak
-                    </button>
-                    <a href="https://wa.me/?text=${encodeURIComponent(waLines)}" target="_blank" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-emerald-700">
-                        <i data-lucide="send" class="w-3.5 h-3.5"></i> WA
-                    </a>
-                    <button onclick="closeModal();navigate('pos')" class="py-2.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold hover:bg-slate-300">Selesai</button>
+                    <button onclick="window.print()" class="py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold">Cetak</button>
+                    <a href="https://wa.me/?text=${encodeURIComponent(waLines)}" target="_blank" class="py-2.5 rounded-xl bg-emerald-600 text-white text-center text-xs font-bold">Kirim WA</a>
+                    <button onclick="closeModal();navigate('pos')" class="py-2.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Selesai</button>
                 </div>
             `);
         }
@@ -1313,17 +1195,20 @@
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="text-xl font-bold text-slate-900">Riwayat Transaksi</h2>
-                            <p class="text-xs text-slate-500">Cari, filter bulan, edit, atau hapus catatan Tunai/QRIS</p>
+                            <p class="text-xs text-slate-500">Cari, filter, edit, atau unduh laporan Excel bulanan</p>
                         </div>
-                        <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl theme-bg-soft text-xs font-semibold flex items-center gap-1.5">
-                            <i data-lucide="download" class="w-4 h-4"></i> Export CSV
-                        </button>
+                        <div class="flex gap-2">
+                            <button onclick="exportMonthlyExcel('${txFilter.month || new Date().toISOString().slice(0,7)}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel Bulanan
+                            </button>
+                            <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl theme-bg-soft text-xs font-semibold flex items-center gap-1.5">
+                                <i data-lucide="download" class="w-4 h-4"></i> CSV
+                            </button>
+                        </div>
                     </div>
 
-                    <!-- Filter & Pencarian -->
-                    <div class="soft-card p-3.5 rounded-2xl grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                        <input type="text" value="${txFilter.search}" oninput="txFilter.search=this.value;renderTransaksi(document.getElementById('app-content'));lucide.createIcons();" placeholder="Cari item, kategori, catatan..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400">
-                        <input type="month" value="${txFilter.month}" onchange="txFilter.month=this.value;renderTransaksi(document.getElementById('app-content'));lucide.createIcons();" title="Filter Bulan" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <div class="soft-card p-3.5 rounded-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <input type="text" value="${txFilter.search}" oninput="txFilter.search=this.value;renderTransaksi(document.getElementById('app-content'));lucide.createIcons();" placeholder="Cari item / catatan..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
                         <select onchange="txFilter.type=this.value;renderTransaksi(document.getElementById('app-content'));lucide.createIcons();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
                             <option value="all" ${txFilter.type==='all'?'selected':''}>Semua Jenis</option>
                             <option value="masuk" ${txFilter.type==='masuk'?'selected':''}>Pemasukan</option>
@@ -1334,11 +1219,12 @@
                             <option value="Tunai" ${txFilter.method==='Tunai'?'selected':''}>Tunai</option>
                             <option value="QRIS" ${txFilter.method==='QRIS'?'selected':''}>QRIS / Non Tunai</option>
                         </select>
+                        <input type="month" value="${txFilter.month}" onchange="txFilter.month=this.value;renderTransaksi(document.getElementById('app-content'));lucide.createIcons();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
                     </div>
 
                     <div class="soft-card rounded-3xl overflow-hidden">
                         <div class="divide-y divide-slate-100">
-                            ${filtered.length === 0 ? `<p class="p-8 text-center text-sm text-slate-400">Tidak ada transaksi yang sesuai</p>` : filtered.map(t => `
+                            ${filtered.length === 0 ? `<p class="p-8 text-center text-sm text-slate-400">Tidak ada transaksi yang cocok</p>` : filtered.map(t => `
                                 <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition">
                                     <div class="flex items-center gap-3 min-w-0">
                                         <div class="w-10 h-10 rounded-2xl ${t.type === 'masuk' ? 'bg-emerald-50' : 'bg-rose-50'} flex items-center justify-center shrink-0">
@@ -1349,12 +1235,12 @@
                                             <p class="text-[11px] text-slate-500">${t.date} • ${t.method} • ${t.category} ${t.note ? '• ' + t.note : ''}</p>
                                         </div>
                                     </div>
-                                    <div class="flex items-center gap-2 shrink-0">
+                                    <div class="flex items-center gap-1.5 shrink-0">
                                         <p class="text-sm font-bold mr-1 ${t.type === 'masuk' ? 'text-emerald-600' : 'text-rose-600'}">
                                             ${t.type === 'masuk' ? '+' : '-'}${rp(t.amount)}
                                         </p>
                                         <button onclick="openEditTxModal('${t.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50" title="Edit">
-                                            <i data-lucide="edit-2" class="w-4 h-4"></i>
+                                            <i data-lucide="pencil" class="w-4 h-4"></i>
                                         </button>
                                         <button onclick="deleteTx('${t.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50" title="Hapus">
                                             <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -1372,18 +1258,18 @@
             const t = state.transactions.find(x => x.id === id);
             if (!t) return;
             openModal('Edit Transaksi', `
-                <form onsubmit="saveEditTx(event, '${t.id}')" class="space-y-3">
+                <form onsubmit="saveEditTx(event, '${t.id}')" class="space-y-3.5">
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis</label>
-                            <select id="etx-type" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                            <select id="edit-tx-type" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
                                 <option value="masuk" ${t.type==='masuk'?'selected':''}>Pemasukan</option>
                                 <option value="keluar" ${t.type==='keluar'?'selected':''}>Pengeluaran</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Metode</label>
-                            <select id="etx-method" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                            <select id="edit-tx-method" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
                                 <option value="Tunai" ${t.method==='Tunai'?'selected':''}>Tunai</option>
                                 <option value="QRIS" ${t.method==='QRIS'?'selected':''}>QRIS / Non Tunai</option>
                             </select>
@@ -1391,21 +1277,21 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Item / Keterangan</label>
-                        <input id="etx-item" type="text" required value="${t.item}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <input id="edit-tx-item" type="text" required value="${t.item}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp)</label>
-                            <input id="etx-amount" type="number" required value="${t.amount}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            <input id="edit-tx-amount" type="text" inputmode="numeric" required value="${Number(t.amount || 0).toLocaleString('id-ID')}" oninput="formatRibuanInput(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
-                            <input id="etx-date" type="date" value="${t.date}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            <input id="edit-tx-date" type="date" value="${t.date}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan</label>
-                        <input id="etx-note" type="text" value="${t.note || ''}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Opsional)</label>
+                        <input id="edit-tx-note" type="text" value="${t.note || ''}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
                     </div>
                     <button type="submit" class="w-full py-2.5 rounded-xl theme-btn-primary text-sm font-bold">Simpan Perubahan</button>
                 </form>
@@ -1416,22 +1302,15 @@
             e.preventDefault();
             const t = state.transactions.find(x => x.id === id);
             if (!t) return;
-            t.type = document.getElementById('etx-type').value;
-            t.method = document.getElementById('etx-method').value;
-            t.item = document.getElementById('etx-item').value.trim();
-            t.amount = Number(document.getElementById('etx-amount').value) || 0;
-            t.date = document.getElementById('etx-date').value || todayStr();
-            t.note = document.getElementById('etx-note').value.trim();
+            t.type = document.getElementById('edit-tx-type').value;
+            t.method = document.getElementById('edit-tx-method').value;
+            t.item = document.getElementById('edit-tx-item').value.trim();
+            t.amount = parseNominal(document.getElementById('edit-tx-amount').value);
+            t.date = document.getElementById('edit-tx-date').value || todayStr();
+            t.note = document.getElementById('edit-tx-note').value.trim();
             saveState();
             closeModal();
             showToast('Transaksi berhasil diperbarui!');
-            navigate(currentPage);
-        }
-
-        function deleteTx(id) {
-            state.transactions = state.transactions.filter(t => t.id !== id);
-            saveState();
-            showToast('Transaksi dihapus', 'info');
             navigate(currentPage);
         }
 
@@ -1530,52 +1409,6 @@
             lucide.createIcons();
         }
 
-        /* ---------- HALAMAN: LAPORAN LABA RUGI ---------- */
-        function renderLaporan(el) {
-            const sum = calcSummary();
-            el.innerHTML = `
-                <div class="space-y-4 animate-fade-in">
-                    <div>
-                        <h2 class="text-xl font-bold text-slate-900">Laporan Laba Rugi</h2>
-                        <p class="text-xs text-slate-500">Ringkasan keuangan usaha ${state.store.name}</p>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="soft-card p-4 rounded-2xl">
-                            <p class="text-xs text-slate-500">Total Pemasukan</p>
-                            <p class="text-xl font-bold text-emerald-600 mt-1">${rp(sum.totalMasuk)}</p>
-                        </div>
-                        <div class="soft-card p-4 rounded-2xl">
-                            <p class="text-xs text-slate-500">Total Pengeluaran</p>
-                            <p class="text-xl font-bold text-rose-600 mt-1">${rp(sum.totalKeluar)}</p>
-                        </div>
-                        <div class="theme-hero p-4 rounded-2xl">
-                            <p class="text-xs text-white/80">Laba Bersih</p>
-                            <p class="text-xl font-bold text-white mt-1">${rp(sum.laba)}</p>
-                        </div>
-                    </div>
-                    <div class="soft-card rounded-3xl p-5">
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="font-bold text-sm text-slate-900">Grafik Arus Kas</h3>
-                            <span class="text-xs text-slate-500">Pemasukan vs Pengeluaran</span>
-                        </div>
-                        <div class="h-60 w-full">
-                            <canvas id="cashflowChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="soft-card p-5 rounded-3xl space-y-2 text-sm">
-                        <h3 class="font-bold mb-3">Rincian Metode Pembayaran</h3>
-                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pemasukan Tunai</span><b class="text-emerald-600">${rp(sum.masukTunai)}</b></div>
-                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pemasukan QRIS / Non Tunai</span><b class="text-sky-600">${rp(sum.masukNon)}</b></div>
-                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pengeluaran Tunai</span><b class="text-rose-600">${rp(sum.keluarTunai)}</b></div>
-                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pengeluaran QRIS / Non Tunai</span><b class="text-amber-600">${rp(sum.keluarNon)}</b></div>
-                        <div class="flex justify-between py-2 font-bold"><span>Saldo Akhir Tunai</span><span>${rp(sum.saldoTunai)}</span></div>
-                        <div class="flex justify-between py-2 font-bold"><span>Saldo Akhir QRIS / Non Tunai</span><span>${rp(sum.saldoNon)}</span></div>
-                    </div>
-                </div>
-            `;
-            renderCashflowChart(sum);
-        }
-
         /* ---------- HALAMAN: TARGET & OMZET ---------- */
         function renderTarget(el) {
             const sum = calcSummary();
@@ -1629,8 +1462,85 @@
                 </div>
             `;
         }
+        /* ---------- HALAMAN: LAPORAN LABA RUGI ---------- */
+        let reportMonthFilter = '';
 
-        /* ---------- HALAMAN: ALAT CANGGIH ---------- */
+        function renderLaporan(el) {
+            const list = reportMonthFilter
+                ? state.transactions.filter(t => (t.date || '').startsWith(reportMonthFilter))
+                : state.transactions;
+
+            let masukTunai = 0, masukNon = 0, keluarTunai = 0, keluarNon = 0;
+            list.forEach(t => {
+                const amt = Number(t.amount) || 0;
+                if (t.type === 'masuk') {
+                    if (t.method === 'Tunai') masukTunai += amt;
+                    else masukNon += amt;
+                } else {
+                    if (t.method === 'Tunai') keluarTunai += amt;
+                    else keluarNon += amt;
+                }
+            });
+            const totalMasuk = masukTunai + masukNon;
+            const totalKeluar = keluarTunai + keluarNon;
+            const laba = totalMasuk - totalKeluar;
+            const saldoTunai = (Number(state.saldoAwal.tunai) || 0) + masukTunai - keluarTunai;
+            const saldoNon = (Number(state.saldoAwal.nonTunai) || 0) + masukNon - keluarNon;
+            const sum = { masukTunai, masukNon, keluarTunai, keluarNon, totalMasuk, totalKeluar, laba, saldoTunai, saldoNon };
+
+            el.innerHTML = `
+                <div class="space-y-4 animate-fade-in">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900">Laporan Laba Rugi</h2>
+                            <p class="text-xs text-slate-500">Ringkasan keuangan usaha ${state.store.name}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="month" value="${reportMonthFilter}" onchange="reportMonthFilter=this.value;renderLaporan(document.getElementById('app-content'));lucide.createIcons();" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold">
+                            ${reportMonthFilter ? `<button onclick="reportMonthFilter='';renderLaporan(document.getElementById('app-content'));lucide.createIcons();" class="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-semibold text-slate-600">Semua</button>` : ''}
+                            <button onclick="exportMonthlyExcel('${reportMonthFilter || new Date().toISOString().slice(0,7)}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Excel
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="soft-card p-4 rounded-2xl">
+                            <p class="text-xs text-slate-500">Total Pemasukan</p>
+                            <p class="text-xl font-bold text-emerald-600 mt-1">${rp(sum.totalMasuk)}</p>
+                        </div>
+                        <div class="soft-card p-4 rounded-2xl">
+                            <p class="text-xs text-slate-500">Total Pengeluaran</p>
+                            <p class="text-xl font-bold text-rose-600 mt-1">${rp(sum.totalKeluar)}</p>
+                        </div>
+                        <div class="theme-hero p-4 rounded-2xl">
+                            <p class="text-xs text-white/80">Laba Bersih</p>
+                            <p class="text-xl font-bold text-white mt-1">${rp(sum.laba)}</p>
+                        </div>
+                    </div>
+                    <div class="soft-card rounded-3xl p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-bold text-sm text-slate-900">Grafik Arus Kas</h3>
+                            <span class="text-xs text-slate-500">${reportMonthFilter ? 'Bulan ' + reportMonthFilter : 'Semua Waktu'}</span>
+                        </div>
+                        <div class="h-60 w-full">
+                            <canvas id="cashflowChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="soft-card p-5 rounded-3xl space-y-2 text-sm">
+                        <h3 class="font-bold mb-3">Rincian Metode Pembayaran</h3>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pemasukan Tunai</span><b class="text-emerald-600">${rp(sum.masukTunai)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pemasukan QRIS / Non Tunai</span><b class="text-sky-600">${rp(sum.masukNon)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pengeluaran Tunai</span><b class="text-rose-600">${rp(sum.keluarTunai)}</b></div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100"><span>Pengeluaran QRIS / Non Tunai</span><b class="text-amber-600">${rp(sum.keluarNon)}</b></div>
+                        <div class="flex justify-between py-2 font-bold"><span>Saldo Akhir Tunai</span><span>${rp(sum.saldoTunai)}</span></div>
+                        <div class="flex justify-between py-2 font-bold"><span>Saldo Akhir QRIS / Non Tunai</span><span>${rp(sum.saldoNon)}</span></div>
+                    </div>
+                </div>
+            `;
+            renderCashflowChart(sum);
+        }
+
+        /* ---------- HALAMAN: ALAT CANGGIH & ANALITIK ---------- */
         function renderAlatCanggih(el) {
             const target = Math.max(1, Number(state.store.targetHarian) || 500000);
             const days = [];
@@ -1638,11 +1548,11 @@
                 const d = new Date();
                 d.setDate(d.getDate() - i);
                 const ds = d.toISOString().split('T')[0];
-                const label = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' });
                 const total = state.transactions
                     .filter(t => t.type === 'masuk' && t.date === ds)
                     .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-                days.push({ ds, label, total, hit: total >= target });
+                const label = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' });
+                days.push({ label, total, hit: total >= target });
             }
 
             el.innerHTML = `
@@ -1945,11 +1855,11 @@
                 <form onsubmit="saveSaldoAwal(event)" class="space-y-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Saldo Awal Tunai (Rp)</label>
-                        <input id="sa-tunai" type="number" value="${state.saldoAwal.tunai}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <input id="sa-tunai" type="text" inputmode="numeric" value="${Number(state.saldoAwal.tunai || 0).toLocaleString('id-ID')}" oninput="formatRibuanInput(this)" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Saldo Awal QRIS / Non Tunai (Rp)</label>
-                        <input id="sa-non" type="number" value="${state.saldoAwal.nonTunai}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        <input id="sa-non" type="text" inputmode="numeric" value="${Number(state.saldoAwal.nonTunai || 0).toLocaleString('id-ID')}" oninput="formatRibuanInput(this)" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
                     </div>
                     <button type="submit" class="w-full py-2.5 rounded-xl theme-btn-primary text-sm font-bold">Simpan Saldo Awal</button>
                 </form>
@@ -1957,8 +1867,8 @@
         }
         function saveSaldoAwal(e) {
             e.preventDefault();
-            state.saldoAwal.tunai = Number(document.getElementById('sa-tunai').value) || 0;
-            state.saldoAwal.nonTunai = Number(document.getElementById('sa-non').value) || 0;
+            state.saldoAwal.tunai = parseNominal(document.getElementById('sa-tunai').value);
+            state.saldoAwal.nonTunai = parseNominal(document.getElementById('sa-non').value);
             saveState();
             closeModal();
             showToast('Saldo awal diperbarui!');
@@ -1998,7 +1908,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp)</label>
-                            <input id="tx-amount" type="number" required placeholder="15000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            <input id="tx-amount" type="text" inputmode="numeric" required placeholder="15.000" oninput="formatRibuanInput(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
@@ -2007,7 +1917,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Opsional)</label>
-                        <input id="tx-note" type="text" placeholder="cth: 2 kg pasar pagi" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                        <input id="tx-note" type="text" placeholder="cth: 2 kg pasar pagi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
                     </div>
                     <button type="submit" class="w-full py-2.5 rounded-xl theme-btn-primary text-sm font-bold">Simpan Transaksi</button>
                 </form>
@@ -2041,7 +1951,7 @@
                 method: document.getElementById('tx-method').value,
                 category: type === 'keluar' ? document.getElementById('tx-cat').value : 'Penjualan Jus',
                 item: document.getElementById('tx-item').value.trim(),
-                amount: Number(document.getElementById('tx-amount').value) || 0,
+                amount: parseNominal(document.getElementById('tx-amount').value),
                 note: document.getElementById('tx-note').value.trim()
             });
             saveState();
@@ -2335,60 +2245,66 @@
         }
         function deleteNote(id) {
             state.notes = (state.notes || []).filter(n => n.id !== id);
-            saveState(); openNotesModal();
-        }
-
-        function openPinModal() {
-            openModal('PIN Keamanan Aplikasi', `
-                <form onsubmit="savePin(event)" class="space-y-3 text-sm">
-                    <p class="text-xs text-slate-500">Atur PIN 4 digit untuk menjaga keamanan data. Kosongkan jika ingin menonaktifkan PIN.</p>
-                    <input id="pin-input" type="password" maxlength="6" inputmode="numeric" value="${state.pin || ''}" placeholder="Masukkan 4 digit PIN..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-center text-lg tracking-widest font-bold">
-                    <div class="grid grid-cols-2 gap-2 pt-1">
-                        <button type="button" onclick="state.pin='';state.pinLocked=false;saveState();closeModal();showToast('PIN dinonaktifkan','info');navigate(currentPage);" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Nonaktifkan</button>
-                        <button type="submit" class="py-2.5 rounded-xl theme-btn-primary font-bold text-xs">Simpan PIN</button>
-                    </div>
-                </form>
-            `);
-        }
-
-        function savePin(e) {
-            e.preventDefault();
-            const val = document.getElementById('pin-input').value.trim();
-            state.pin = val;
-            state.pinLocked = !!val;
             saveState();
-            closeModal();
-            showToast(val ? 'PIN Keamanan aktif!' : 'PIN dinonaktifkan', 'success');
-            navigate(currentPage);
+            openNotesModal();
+            showToast('Catatan dihapus', 'info');
         }
 
-        function showPinLock() {
-            const screen = document.getElementById('pin-lock-screen');
-            if (!screen) return;
-            screen.classList.remove('hidden');
-            screen.classList.add('flex');
-            const inp = document.getElementById('unlock-pin-input');
-            const err = document.getElementById('unlock-pin-error');
-            if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 100); }
-            if (err) err.classList.add('hidden');
-            lucide.createIcons();
-        }
+        function openInsightsModal() {
+            const sum = calcSummary();
+            const marginPct = sum.totalMasuk > 0 ? Math.round((sum.laba / sum.totalMasuk) * 100) : 0;
+            const qrisShare = sum.totalMasuk > 0 ? Math.round((sum.masukNon / sum.totalMasuk) * 100) : 0;
+            const tunaiShare = 100 - qrisShare;
 
-        function unlockApp(e) {
-            e.preventDefault();
-            const inp = document.getElementById('unlock-pin-input');
-            const err = document.getElementById('unlock-pin-error');
-            if (inp && inp.value.trim() === String(state.pin)) {
-                const screen = document.getElementById('pin-lock-screen');
-                if (screen) {
-                    screen.classList.add('hidden');
-                    screen.classList.remove('flex');
-                }
-                if (err) err.classList.add('hidden');
-                showToast('Aplikasi terbuka!');
-            } else if (err) {
-                err.classList.remove('hidden');
-            }
+            const expMap = {};
+            state.transactions.filter(t => t.type === 'keluar').forEach(t => {
+                expMap[t.item] = (expMap[t.item] || 0) + (Number(t.amount) || 0);
+            });
+            const topExp = Object.entries(expMap).sort((a, b) => b[1] - a[1])[0];
+
+            const targetHarian = Math.max(1, Number(state.store.targetHarian) || 500000);
+            const sisaTarget = Math.max(0, targetHarian - sum.todayMasuk);
+
+            openModal('Analisis Pintar (AI Insights)', `
+                <div class="space-y-3 text-sm">
+                    <div class="p-4 rounded-2xl theme-bg-soft flex items-center justify-between">
+                        <div>
+                            <p class="text-xs opacity-80">Rasio Laba Bersih</p>
+                            <p class="text-2xl font-extrabold">${marginPct}%</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-white/80 text-xs font-bold ${marginPct >= 30 ? 'text-emerald-700' : 'text-amber-700'}">
+                            ${marginPct >= 30 ? 'Sehat' : 'Perlu Optimasi'}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                            <p class="text-[11px] text-slate-500">Pemasukan Tunai</p>
+                            <p class="text-base font-bold text-emerald-600 mt-0.5">${tunaiShare}%</p>
+                            <p class="text-[11px] text-slate-400">${rp(sum.masukTunai)}</p>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                            <p class="text-[11px] text-slate-500">Pemasukan QRIS</p>
+                            <p class="text-base font-bold text-sky-600 mt-0.5">${qrisShare}%</p>
+                            <p class="text-[11px] text-slate-400">${rp(sum.masukNon)}</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+                        <p class="font-bold text-rose-700">Pengeluaran Terbesar</p>
+                        <p class="text-slate-800">${topExp ? `<b>${topExp[0]}</b> sebesar <b>${rp(topExp[1])}</b>` : 'Belum ada data pengeluaran.'}</p>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                        <p class="font-bold text-emerald-800">Rekomendasi Hari Ini</p>
+                        <p class="text-slate-700">
+                            ${sisaTarget > 0
+                                ? `Kurang <b>${rp(sisaTarget)}</b> lagi untuk mencapai target harian (${rp(targetHarian)}).`
+                                : `Luar biasa! Target harian (${rp(targetHarian)}) sudah tercapai hari ini.`}
+                        </p>
+                    </div>
+                </div>
+            `);
         }
 
         function openDiscountCalcModal() {
@@ -2586,6 +2502,62 @@
             navigate('beranda');
         }
 
+        function openPinModal() {
+            openModal('PIN Keamanan', `
+                <form onsubmit="savePin(event)" class="space-y-3">
+                    <p class="text-xs text-slate-500">Atur PIN 4–6 digit untuk mengunci aplikasi saat dibuka.</p>
+                    <input id="pin-input" type="password" inputmode="numeric" maxlength="6" value="${state.pin || ''}" placeholder="Contoh: 1234" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-center text-lg tracking-[0.3em] font-bold">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="submit" class="py-2.5 rounded-xl theme-btn-primary text-xs font-bold">Simpan PIN</button>
+                        <button type="button" onclick="removePin()" class="py-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">Matikan PIN</button>
+                    </div>
+                </form>
+            `);
+        }
+        function savePin(e) {
+            e.preventDefault();
+            const val = document.getElementById('pin-input').value.trim();
+            if (val.length < 4) {
+                showToast('PIN minimal 4 digit!', 'error');
+                return;
+            }
+            state.pin = val;
+            saveState();
+            closeModal();
+            showToast('PIN keamanan diaktifkan!');
+            navigate(currentPage);
+        }
+        function removePin() {
+            state.pin = '';
+            saveState();
+            closeModal();
+            showToast('PIN keamanan dimatikan', 'info');
+            navigate(currentPage);
+        }
+        function showPinLock() {
+            const screen = document.getElementById('pin-lock-screen');
+            if (!screen) return;
+            screen.classList.remove('hidden');
+            screen.classList.add('flex');
+            lucide.createIcons();
+        }
+        function unlockApp(e) {
+            e.preventDefault();
+            const input = document.getElementById('unlock-pin-input');
+            const err = document.getElementById('unlock-pin-error');
+            if (input.value === state.pin) {
+                const screen = document.getElementById('pin-lock-screen');
+                screen.classList.add('hidden');
+                screen.classList.remove('flex');
+                input.value = '';
+                if (err) err.classList.add('hidden');
+                showToast('Selamat datang kembali!');
+            } else {
+                if (err) err.classList.remove('hidden');
+                input.value = '';
+            }
+        }
+
         function openTutupKasirModal() {
             const sum = calcSummary();
             const txt = `*LAPORAN TUTUP KASIR*\n${state.store.name} (${todayStr()})\n------------------\nPemasukan Hari Ini: ${rp(sum.todayMasuk)}\nPengeluaran Hari Ini: ${rp(sum.todayKeluar)}\nSaldo Akhir Tunai: ${rp(sum.saldoTunai)}\nSaldo Akhir QRIS: ${rp(sum.saldoNon)}\nTotal Saldo: ${rp(sum.totalSaldo)}`;
@@ -2613,16 +2585,80 @@
         }
 
         function openBackupModal() {
-            openModal('Backup & Restore Data', `
+            const curMonth = new Date().toISOString().slice(0, 7);
+            openModal('Backup, Excel Bulanan & Restore', `
                 <div class="space-y-3">
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+                        <label class="block text-xs font-bold text-emerald-800">Tarik Data Excel Bulanan (.xls)</label>
+                        <div class="flex gap-2">
+                            <input id="excel-month-picker" type="month" value="${curMonth}" class="flex-1 px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs font-semibold">
+                            <button onclick="exportMonthlyExcel(document.getElementById('excel-month-picker').value)" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">Unduh</button>
+                        </div>
+                    </div>
                     <button onclick="downloadJSON()" class="w-full py-2.5 rounded-xl theme-btn-primary text-sm font-bold">Download Backup (JSON)</button>
-                    <button onclick="exportCSV()" class="w-full py-2.5 rounded-xl theme-bg-soft text-sm font-bold">Export Transaksi (CSV)</button>
+                    <button onclick="exportCSV()" class="w-full py-2.5 rounded-xl theme-bg-soft text-sm font-bold">Export Semua Transaksi (CSV)</button>
                     <label class="block w-full py-2.5 rounded-xl border-2 border-dashed border-slate-300 text-center text-xs font-semibold cursor-pointer hover:bg-slate-50">
                         Restore dari File JSON
                         <input type="file" accept=".json" onchange="restoreJSON(event)" class="hidden">
                     </label>
                 </div>
             `);
+        }
+
+        function exportMonthlyExcel(monthStr) {
+            const targetMonth = monthStr || new Date().toISOString().slice(0, 7);
+            const data = state.transactions.filter(t => (t.date || '').startsWith(targetMonth));
+            if (data.length === 0) {
+                showToast(`Tidak ada transaksi di bulan ${targetMonth}`, 'error');
+                return;
+            }
+            let totalMasuk = 0, totalKeluar = 0;
+            const rowsHtml = data.map((t, idx) => {
+                const amt = Number(t.amount) || 0;
+                if (t.type === 'masuk') totalMasuk += amt;
+                else totalKeluar += amt;
+                return `<tr>
+                    <td>${idx + 1}</td>
+                    <td>${t.date}</td>
+                    <td>${t.type === 'masuk' ? 'Pemasukan' : 'Pengeluaran'}</td>
+                    <td>${t.method}</td>
+                    <td>${t.category}</td>
+                    <td>${t.item}</td>
+                    <td style="text-align:right">${amt.toLocaleString('id-ID')}</td>
+                    <td>${t.note || ''}</td>
+                </tr>`;
+            }).join('');
+
+            const laba = totalMasuk - totalKeluar;
+            const excelHtml = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+                <head><meta charset="utf-8"><style>
+                    table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; font-size: 12px; }
+                    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; }
+                    th { background: #0ea5e9; color: #ffffff; font-weight: bold; }
+                    .summary { font-weight: bold; background: #f1f5f9; }
+                </style></head>
+                <body>
+                    <h3>Laporan Pembukuan ${state.store.name} — Bulan ${targetMonth}</h3>
+                    <table>
+                        <thead>
+                            <tr><th>No</th><th>Tanggal</th><th>Jenis</th><th>Metode</th><th>Kategori</th><th>Item</th><th>Nominal (Rp)</th><th>Catatan</th></tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr class="summary"><td colspan="6">Total Pemasukan</td><td style="text-align:right">${totalMasuk.toLocaleString('id-ID')}</td><td></td></tr>
+                            <tr class="summary"><td colspan="6">Total Pengeluaran</td><td style="text-align:right">${totalKeluar.toLocaleString('id-ID')}</td><td></td></tr>
+                            <tr class="summary"><td colspan="6">Laba Bersih Bulan ${targetMonth}</td><td style="text-align:right">${laba.toLocaleString('id-ID')}</td><td></td></tr>
+                        </tbody>
+                    </table>
+                </body></html>
+            `;
+            const blob = new Blob(['\ufeff' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `laporan-jus-buah-fresh-${targetMonth}.xls`;
+            a.click();
+            showToast(`Excel bulan ${targetMonth} berhasil diunduh!`);
         }
 
         function downloadJSON() {
