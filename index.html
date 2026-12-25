@@ -480,7 +480,7 @@
         function getFruitIcon(name) {
             const lower = (name || '').toLowerCase();
             if (lower.includes('naga')) {
-                return `<svg class="w-5 h-5 inline-block shrink-0" viewBox="0 0 64 64" fill="none"><path d="M32 6C34 12 38 14 44 12C40 18 42 22 48 22C44 28 45 36 42 44C38 54 26 54 22 44C19 36 20 28 16 22C22 22 24 18 20 12C26 14 30 12 32 6Z" fill="#ec4899" stroke="#be185d" stroke-width="2.5"/><ellipse cx="32" cy="36" rx="10" ry="12" fill="#fff"/><circle cx="29" cy="32" r="1.3" fill="#0f172a"/><circle cx="35" cy="31" r="1.3" fill="#0f172a"/><circle cx="32" cy="37" r="1.3" fill="#0f172a"/><circle cx="28" cy="41" r="1.3" fill="#0f172a"/><circle cx="36" cy="40" r="1.3" fill="#0f172a"/></svg>`;
+                return `<svg class="w-8 h-8 inline-block shrink-0" viewBox="0 0 64 64" fill="none"><path d="M32 6C34 12 38 14 44 12C40 18 42 22 48 22C44 28 45 36 42 44C38 54 26 54 22 44C19 36 20 28 16 22C22 22 24 18 20 12C26 14 30 12 32 6Z" fill="#ec4899" stroke="#be185d" stroke-width="2.5"/><ellipse cx="32" cy="36" rx="10" ry="12" fill="#fff"/><circle cx="29" cy="32" r="1.3" fill="#0f172a"/><circle cx="35" cy="31" r="1.3" fill="#0f172a"/><circle cx="32" cy="37" r="1.3" fill="#0f172a"/><circle cx="28" cy="41" r="1.3" fill="#0f172a"/><circle cx="36" cy="40" r="1.3" fill="#0f172a"/></svg>`;
             }
             const map = {
                 'alpukat': '🥑', 'mangga': '🥭', 'jeruk': '🍊', 'apel': '🍎',
@@ -494,9 +494,9 @@
                 'gas': '🔥', 'gaji': '💵', 'internet': '📶'
             };
             for (const key in map) {
-                if (lower.includes(key)) return `<span class="text-lg leading-none">${map[key]}</span>`;
+                if (lower.includes(key)) return `<span class="text-3xl leading-none">${map[key]}</span>`;
             }
-            return `<span class="text-lg leading-none">🍹</span>`;
+            return `<span class="text-3xl leading-none">🍹</span>`;
         }
 
         /* =========================================================
@@ -1107,21 +1107,82 @@
             }
             const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
             openModal(`Pembayaran ${method}`, `
-                <form onsubmit="finishCheckoutPOS(event, '${method}')" class="space-y-4">
+                <form onsubmit="finishCheckoutPOS(event, '${method}')" class="space-y-3.5">
                     <div class="p-4 rounded-2xl theme-bg-soft flex justify-between items-center">
                         <span class="text-xs font-semibold">Total Tagihan</span>
                         <b class="text-xl">${rp(total)}</b>
                     </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pembeli</label>
+                            <input id="pos-buyer-name" type="text" placeholder="cth: Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">No. WA / Identitas (Opsional)</label>
+                            <input id="pos-buyer-contact" type="text" placeholder="cth: 08123456789" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                        </div>
+                    </div>
                     ${method === 'Tunai' ? `
                         <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">Uang Diterima (Rp)</label>
-                            <input id="pos-pay-amount" type="text" inputmode="numeric" value="${total.toLocaleString('id-ID')}" oninput="formatRibuanInput(this);updatePOSChange(${total});" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base font-bold">
-                            <p id="pos-change-label" class="text-xs font-bold text-emerald-600 mt-1.5">Kembalian: Rp 0</p>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Uang Diterima / Pembayaran (Rp)</label>
+                            <input id="pos-pay-amount" type="text" inputmode="numeric" required placeholder="Ketik nominal pembayaran..." oninput="formatRibuanInput(this);updatePOSChange(${total});" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base font-bold">
+                            <p id="pos-change-label" class="text-xs font-bold text-slate-500 mt-1.5">Kembalian: Rp 0</p>
                         </div>
-                    ` : `<p class="text-xs text-slate-500 text-center py-2">Pastikan pelanggan sudah menyelesaikan scan QRIS sebesar <b>${rp(total)}</b>.</p>`}
+                    ` : `
+                        <div class="p-4 rounded-2xl bg-white border-2 border-dashed border-sky-200 text-center space-y-2.5">
+                            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">
+                                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> SCAN QRIS — ${state.store.name}
+                            </div>
+                            <div class="flex justify-center">
+                                ${state.store.qrisImage ? `
+                                    <img id="qris-preview-img" src="${state.store.qrisImage}" alt="Kode QRIS ${state.store.name}" class="w-48 h-48 object-contain rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
+                                ` : `
+                                    <img id="qris-preview-img" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`QRIS|${state.store.name}|RP${total}|${todayStr()}`)}" onerror="this.src='https://placehold.co/200x200/f1f5f9/0f172a?text=QRIS+${total}'" alt="Kode QRIS" class="w-48 h-48 object-contain rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+                                `}
+                            </div>
+                            <p class="text-[11px] text-slate-500">
+                                ${state.store.qrisImage ? 'Scan kode QRIS toko Anda di atas' : 'QRIS Otomatis (bisa upload foto QRIS asli toko di bawah)'} sebesar <b class="text-slate-800">${rp(total)}</b>
+                            </p>
+                            <div class="flex items-center justify-center gap-2 pt-1">
+                                <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer transition">
+                                    Upload QRIS Toko
+                                    <input type="file" accept="image/*" onchange="uploadQRISImage(event, true)" class="hidden">
+                                </label>
+                                ${state.store.qrisImage ? `
+                                    <button type="button" onclick="removeQRISImage(true)" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-600 transition">Hapus</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `}
                     <button type="submit" class="w-full py-3 rounded-xl theme-btn-primary text-sm font-bold">Konfirmasi & Buat Struk</button>
                 </form>
             `);
+        }
+
+        function uploadQRISImage(e, fromCheckout = false) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                state.store.qrisImage = ev.target.result;
+                saveState();
+                showToast('Foto QRIS toko berhasil disimpan!');
+                if (fromCheckout) {
+                    const img = document.getElementById('qris-preview-img');
+                    if (img) img.src = state.store.qrisImage;
+                } else {
+                    openStoreProfileModal();
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeQRISImage(fromCheckout = false) {
+            delete state.store.qrisImage;
+            saveState();
+            showToast('Foto QRIS dihapus, kembali ke QRIS otomatis', 'info');
+            if (fromCheckout) openCheckoutModal('QRIS');
+            else openStoreProfileModal();
         }
 
         function updatePOSChange(total) {
@@ -1129,6 +1190,11 @@
             const label = document.getElementById('pos-change-label');
             if (!input || !label) return;
             const pay = parseNominal(input.value);
+            if (!pay) {
+                label.textContent = 'Kembalian: Rp 0';
+                label.className = 'text-xs font-bold text-slate-500 mt-1.5';
+                return;
+            }
             const change = pay - total;
             label.textContent = change >= 0 ? `Kembalian: ${rp(change)}` : `Kurang: ${rp(Math.abs(change))}`;
             label.className = `text-xs font-bold mt-1.5 ${change >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
@@ -1137,10 +1203,21 @@
         function finishCheckoutPOS(e, method) {
             e.preventDefault();
             const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+            const buyerName = (document.getElementById('pos-buyer-name')?.value || '').trim();
+            const buyerContact = (document.getElementById('pos-buyer-contact')?.value || '').trim();
             const payInput = document.getElementById('pos-pay-amount');
             const paid = method === 'Tunai' && payInput ? parseNominal(payInput.value) : total;
+            if (method === 'Tunai' && paid < total) {
+                showToast('Uang pembayaran masih kurang dari total tagihan!', 'error');
+                return;
+            }
             const change = Math.max(0, paid - total);
             const summaryText = cart.map(c => `${c.name} (${c.qty}x)`).join(', ');
+            const noteParts = [];
+            if (buyerName) noteParts.push(`Pembeli: ${buyerName}`);
+            if (buyerContact) noteParts.push(`WA/ID: ${buyerContact}`);
+            if (method === 'Tunai') noteParts.push(`Bayar ${rp(paid)}`);
+            else noteParts.push('QRIS Kasir');
 
             state.transactions.unshift({
                 id: 'tx_' + Date.now(),
@@ -1150,7 +1227,7 @@
                 category: 'Penjualan POS',
                 item: summaryText,
                 amount: total,
-                note: method === 'Tunai' ? `Bayar ${rp(paid)}` : 'QRIS Kasir'
+                note: noteParts.join(' • ')
             });
             saveState();
 
@@ -1158,6 +1235,8 @@
                 `*${state.store.name}*`,
                 `${state.store.address}`,
                 `-----------------------------`,
+                ...(buyerName ? [`Pembeli: ${buyerName}`] : []),
+                ...(buyerContact ? [`No. WA/ID: ${buyerContact}`] : []),
                 ...cart.map(c => `${c.name} x${c.qty} = ${rp(c.price * c.qty)}`),
                 `-----------------------------`,
                 `*TOTAL: ${rp(total)}*`,
@@ -1166,13 +1245,74 @@
                 `Terima kasih sudah berbelanja! 🍹`
             ].join('\n');
 
+            // Format nomor WA jika diisi angka (misal 0812... -> 62812...)
+            const cleanDigits = buyerContact.replace(/\D/g, '');
+            const waTarget = cleanDigits.length >= 9 ? cleanDigits.replace(/^0/, '62') : '';
+            const waUrl = `https://wa.me/${waTarget}?text=${encodeURIComponent(waLines)}`;
+
+            const receiptItemsHtml = cart.map(c => `
+                <div class="flex justify-between items-center py-1 text-xs">
+                    <span class="text-slate-700 font-medium">${c.name} <span class="text-slate-400">x${c.qty}</span></span>
+                    <span class="font-bold text-slate-900">${rp(c.price * c.qty)}</span>
+                </div>
+            `).join('');
+
+            const receiptTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            const invoiceNo = 'INV-' + String(Date.now()).slice(-6);
+
             cart = [];
             showToast(`Transaksi ${method} berhasil dicatat!`);
-            openModal('Struk Digital', `
-                <div id="printable-receipt" class="bg-slate-50 p-4 rounded-2xl text-xs font-mono whitespace-pre-wrap border border-slate-200">${waLines}</div>
+            openModal('Struk Digital Modern', `
+                <div id="printable-receipt" class="rounded-3xl overflow-hidden border border-slate-200 bg-white shadow-sm">
+                    <div class="theme-hero p-4 text-center text-white">
+                        <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center mx-auto mb-2">
+                            <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M36 6L32 22" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+                                <path d="M22 18C22 11 29 9 30 9C30 15 26 19 22 18Z" fill="#4ade80"/>
+                                <circle cx="44" cy="20" r="7" fill="#fef08a" stroke="#f97316" stroke-width="2"/>
+                                <path d="M18 30C24 27 30 33 36 30C41 27.5 44 29 46 30L42 52C41.5 54.5 39.5 56 37 56H27C24.5 56 22.5 54.5 22 52L18 30Z" fill="#fb923c"/>
+                                <path d="M15 22H49L43.5 53C43 56 40.5 58 37.5 58H26.5C23.5 58 21 56 20.5 53L15 22Z" stroke="#ffffff" stroke-width="2.8" stroke-linejoin="round"/>
+                                <path d="M13 22H51" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <h4 class="font-extrabold text-base tracking-tight">${state.store.name}</h4>
+                        <p class="text-[11px] text-white/85">${state.store.address}</p>
+                        <p class="text-[10px] text-white/75 mt-1">${invoiceNo} • ${todayStr()} ${receiptTime}</p>
+                    </div>
+                    <div class="p-4 space-y-2.5">
+                        ${(buyerName || buyerContact) ? `
+                            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs space-y-0.5">
+                                ${buyerName ? `<div class="flex justify-between"><span class="text-slate-500">Pembeli</span><span class="font-bold text-slate-800">${buyerName}</span></div>` : ''}
+                                ${buyerContact ? `<div class="flex justify-between"><span class="text-slate-500">No. WA / ID</span><span class="font-semibold text-slate-700">${buyerContact}</span></div>` : ''}
+                            </div>
+                        ` : ''}
+                        <div class="divide-y divide-dashed divide-slate-200">${receiptItemsHtml}</div>
+                        <div class="border-t-2 border-dashed border-slate-200 pt-2.5 space-y-1 text-xs">
+                            <div class="flex justify-between font-extrabold text-sm">
+                                <span class="text-slate-800">TOTAL</span>
+                                <span class="theme-text-primary">${rp(total)}</span>
+                            </div>
+                            <div class="flex justify-between text-slate-500">
+                                <span>Metode Bayar</span>
+                                <span class="font-semibold text-slate-800">${method}</span>
+                            </div>
+                            ${method === 'Tunai' ? `
+                                <div class="flex justify-between text-slate-500">
+                                    <span>Uang Diterima</span>
+                                    <span class="font-semibold text-slate-800">${rp(paid)}</span>
+                                </div>
+                                <div class="flex justify-between text-emerald-600 font-bold text-sm pt-1">
+                                    <span>Kembalian</span>
+                                    <span>${rp(change)}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+                        <p class="text-center text-[11px] text-slate-400 pt-2 border-t border-slate-100">Terima kasih telah berbelanja! Segar setiap hari 🍹</p>
+                    </div>
+                </div>
                 <div class="grid grid-cols-3 gap-2 mt-4">
                     <button onclick="window.print()" class="py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold">Cetak</button>
-                    <a href="https://wa.me/?text=${encodeURIComponent(waLines)}" target="_blank" class="py-2.5 rounded-xl bg-emerald-600 text-white text-center text-xs font-bold">Kirim WA</a>
+                    <a href="${waUrl}" target="_blank" class="py-2.5 rounded-xl bg-emerald-600 text-white text-center text-xs font-bold">Kirim WA</a>
                     <button onclick="closeModal();navigate('pos')" class="py-2.5 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Selesai</button>
                 </div>
             `);
@@ -1397,7 +1537,31 @@
         }
         function toggleKasbon(id) {
             const k = state.kasbon.find(x => x.id === id);
-            if (k) k.status = k.status === 'Lunas' ? 'Belum Lunas' : 'Lunas';
+            if (!k) return;
+            const prevStatus = k.status;
+            k.status = prevStatus === 'Lunas' ? 'Belum Lunas' : 'Lunas';
+
+            // Integrasi otomatis: Kasbon Lunas -> masuk ke Riwayat Transaksi (Pendapatan)
+            if (k.status === 'Lunas' && !k.txId) {
+                const txId = 'tx_kb_' + Date.now();
+                k.txId = txId;
+                state.transactions.unshift({
+                    id: txId,
+                    date: todayStr(),
+                    type: 'masuk',
+                    method: 'Tunai',
+                    category: 'Pelunasan Kasbon',
+                    item: `Kasbon: ${k.customer} (${k.item})`,
+                    amount: Number(k.amount) || 0,
+                    note: 'Otomatis dari Buku Kasbon'
+                });
+                showToast(`Kasbon ${k.customer} Lunas & otomatis masuk pendapatan!`);
+            } else if (k.status === 'Belum Lunas' && k.txId) {
+                state.transactions = state.transactions.filter(t => t.id !== k.txId);
+                delete k.txId;
+                showToast('Status dikembalikan & pendapatan kasbon dibatalkan', 'info');
+            }
+
             saveState();
             renderKasbon(document.getElementById('app-content'));
             lucide.createIcons();
@@ -1632,7 +1796,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="text-xs text-slate-500">Modal / HPP per Cup (Rp)</label>
-                            <input id="ps-hpp" type="number" value="7000" oninput="calcPriceSim()" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                            <input id="ps-hpp" type="text" inputmode="numeric" value="7.000" oninput="formatRibuanInput(this);calcPriceSim()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
                         </div>
                         <div>
                             <label class="text-xs text-slate-500">Target Untung (%)</label>
@@ -1645,7 +1809,7 @@
             calcPriceSim();
         }
         function calcPriceSim() {
-            const hpp = Number(document.getElementById('ps-hpp').value) || 0;
+            const hpp = parseNominal(document.getElementById('ps-hpp').value);
             const pct = Number(document.getElementById('ps-margin').value) || 0;
             const untung = Math.round(hpp * (pct / 100));
             const rawPrice = hpp + untung;
@@ -1936,7 +2100,7 @@
             if (!box) return;
             const items = EXPENSE_CATEGORIES[cat] || [];
             box.innerHTML = items.map(i => `
-                <button type="button" onclick="document.getElementById('tx-item').value='${i}'" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-sky-100 border border-slate-200/70 text-xs font-semibold text-slate-700 flex items-center gap-1.5 active:scale-95 transition">
+                <button type="button" onclick="document.getElementById('tx-item').value='${i}'" class="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-sky-100 border border-slate-200/80 text-sm font-semibold text-slate-700 flex items-center gap-2.5 active:scale-95 transition">
                     ${getFruitIcon(i)} <span>${i}</span>
                 </button>
             `).join('');
@@ -1964,14 +2128,14 @@
             openModal('Tambah Menu Jus', `
                 <form onsubmit="saveMenu(event)" class="space-y-3">
                     <input id="m-name" required placeholder="Nama Jus (cth: Jus Sirsak)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
-                    <input id="m-price" type="number" required placeholder="Harga Jual (Rp)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    <input id="m-price" type="text" inputmode="numeric" required placeholder="Harga Jual (cth: 15.000)" oninput="formatRibuanInput(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
                     <button type="submit" class="w-full py-2.5 rounded-xl theme-btn-primary text-sm font-bold">Tambah Menu</button>
                 </form>
             `);
         }
         function saveMenu(e) {
             e.preventDefault();
-            state.menu.push({ id: 'm_' + Date.now(), name: document.getElementById('m-name').value.trim(), price: Number(document.getElementById('m-price').value) || 0, cat: 'Buah' });
+            state.menu.push({ id: 'm_' + Date.now(), name: document.getElementById('m-name').value.trim(), price: parseNominal(document.getElementById('m-price').value), cat: 'Buah' });
             saveState();
             closeModal();
             showToast('Menu ditambahkan!');
@@ -2001,14 +2165,14 @@
                 <form onsubmit="saveKasbon(event)" class="space-y-3">
                     <input id="k-cust" required placeholder="Nama Pelanggan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
                     <input id="k-item" required placeholder="Pesanan (cth: 2 Jus Mangga)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
-                    <input id="k-amt" type="number" required placeholder="Nominal (Rp)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    <input id="k-amt" type="text" inputmode="numeric" required placeholder="Nominal (cth: 30.000)" oninput="formatRibuanInput(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold">
                     <button type="submit" class="w-full py-2.5 rounded-xl theme-btn-primary text-sm font-bold">Simpan Kasbon</button>
                 </form>
             `);
         }
         function saveKasbon(e) {
             e.preventDefault();
-            state.kasbon.unshift({ id: 'k_' + Date.now(), date: todayStr(), customer: document.getElementById('k-cust').value.trim(), item: document.getElementById('k-item').value.trim(), amount: Number(document.getElementById('k-amt').value) || 0, status: 'Belum Lunas' });
+            state.kasbon.unshift({ id: 'k_' + Date.now(), date: todayStr(), customer: document.getElementById('k-cust').value.trim(), item: document.getElementById('k-item').value.trim(), amount: parseNominal(document.getElementById('k-amt').value), status: 'Belum Lunas' });
             saveState();
             closeModal();
             showToast('Kasbon dicatat!');
@@ -2019,10 +2183,10 @@
             openModal('Kalkulator HPP & Margin', `
                 <div class="space-y-3 text-sm">
                     <div class="grid grid-cols-2 gap-2">
-                        <div><label class="text-xs text-slate-500">Buah / Cup</label><input id="h-buah" type="number" value="4000" oninput="calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
-                        <div><label class="text-xs text-slate-500">Gula, Susu, Es</label><input id="h-bahan" type="number" value="1800" oninput="calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
-                        <div><label class="text-xs text-slate-500">Cup, Sealer, Sedotan</label><input id="h-kemasan" type="number" value="1200" oninput="calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
-                        <div><label class="text-xs text-slate-500">Harga Jual (Rp)</label><input id="h-jual" type="number" value="15000" oninput="calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
+                        <div><label class="text-xs text-slate-500">Buah / Cup</label><input id="h-buah" type="text" inputmode="numeric" value="4.000" oninput="formatRibuanInput(this);calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
+                        <div><label class="text-xs text-slate-500">Gula, Susu, Es</label><input id="h-bahan" type="text" inputmode="numeric" value="1.800" oninput="formatRibuanInput(this);calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
+                        <div><label class="text-xs text-slate-500">Cup, Sealer, Sedotan</label><input id="h-kemasan" type="text" inputmode="numeric" value="1.200" oninput="formatRibuanInput(this);calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
+                        <div><label class="text-xs text-slate-500">Harga Jual (Rp)</label><input id="h-jual" type="text" inputmode="numeric" value="15.000" oninput="formatRibuanInput(this);calcHPP()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
                     </div>
                     <div id="h-result" class="p-4 rounded-2xl theme-bg-soft space-y-1"></div>
                 </div>
@@ -2030,8 +2194,8 @@
             calcHPP();
         }
         function calcHPP() {
-            const modal = (Number(document.getElementById('h-buah').value) || 0) + (Number(document.getElementById('h-bahan').value) || 0) + (Number(document.getElementById('h-kemasan').value) || 0);
-            const jual = Number(document.getElementById('h-jual').value) || 0;
+            const modal = parseNominal(document.getElementById('h-buah').value) + parseNominal(document.getElementById('h-bahan').value) + parseNominal(document.getElementById('h-kemasan').value);
+            const jual = parseNominal(document.getElementById('h-jual').value);
             const untung = jual - modal;
             const margin = jual > 0 ? Math.round((untung / jual) * 100) : 0;
             document.getElementById('h-result').innerHTML = `
@@ -2063,7 +2227,20 @@
                     <div><label class="text-xs text-slate-500">Nama Usaha</label><input id="sp-name" value="${state.store.name}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
                     <div><label class="text-xs text-slate-500">Subjudul / Tagline</label><input id="sp-tag" value="${state.store.tagline || 'Segar Alami Setiap Hari'}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
                     <div><label class="text-xs text-slate-500">Alamat</label><input id="sp-addr" value="${state.store.address}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
-                    <div><label class="text-xs text-slate-500">Target Penjualan Harian (Rp)</label><input id="sp-target" type="number" value="${state.store.targetHarian}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
+                    <div><label class="text-xs text-slate-500">Target Penjualan Harian (Rp)</label><input id="sp-target" type="text" inputmode="numeric" value="${Number(state.store.targetHarian || 0).toLocaleString('id-ID')}" oninput="formatRibuanInput(this)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold"></div>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-slate-800">Foto QRIS Toko</p>
+                            <p class="text-[11px] text-slate-500">${state.store.qrisImage ? 'Sudah terpasang' : 'Belum diupload (pakai QRIS otomatis)'}</p>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <label class="px-3 py-1.5 rounded-xl theme-bg-soft text-[11px] font-bold cursor-pointer">
+                                Upload
+                                <input type="file" accept="image/*" onchange="uploadQRISImage(event, false)" class="hidden">
+                            </label>
+                            ${state.store.qrisImage ? `<button type="button" onclick="removeQRISImage(false)" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-[11px] font-bold">Hapus</button>` : ''}
+                        </div>
+                    </div>
                     <button type="submit" class="w-full py-2.5 rounded-xl theme-btn-primary text-sm font-bold">Simpan Profil</button>
                 </form>
             `);
@@ -2073,7 +2250,7 @@
             state.store.name = document.getElementById('sp-name').value.trim() || 'Jus Buah Fresh';
             state.store.tagline = document.getElementById('sp-tag').value.trim() || 'Segar Alami Setiap Hari';
             state.store.address = document.getElementById('sp-addr').value.trim();
-            state.store.targetHarian = Number(document.getElementById('sp-target').value) || 500000;
+            state.store.targetHarian = parseNominal(document.getElementById('sp-target').value) || 500000;
             saveState();
             updateStoreLabels();
             closeModal();
@@ -2311,19 +2488,19 @@
             openModal('Kalkulator Diskon & Kembalian', `
                 <div class="space-y-3 text-sm">
                     <div class="grid grid-cols-2 gap-2">
-                        <div><label class="text-xs text-slate-500">Total Belanja (Rp)</label><input id="dc-total" type="number" value="50000" oninput="calcDiscount()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
+                        <div><label class="text-xs text-slate-500">Total Belanja (Rp)</label><input id="dc-total" type="text" inputmode="numeric" value="50.000" oninput="formatRibuanInput(this);calcDiscount()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
                         <div><label class="text-xs text-slate-500">Diskon (%)</label><input id="dc-pct" type="number" value="10" oninput="calcDiscount()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
                     </div>
-                    <div><label class="text-xs text-slate-500">Uang Dibayar Pelanggan (Rp)</label><input id="dc-pay" type="number" value="50000" oninput="calcDiscount()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
+                    <div><label class="text-xs text-slate-500">Uang Dibayar Pelanggan (Rp)</label><input id="dc-pay" type="text" inputmode="numeric" value="50.000" oninput="formatRibuanInput(this);calcDiscount()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
                     <div id="dc-result" class="p-4 rounded-2xl theme-bg-soft space-y-1"></div>
                 </div>
             `);
             calcDiscount();
         }
         function calcDiscount() {
-            const total = Number(document.getElementById('dc-total').value) || 0;
+            const total = parseNominal(document.getElementById('dc-total').value);
             const pct = Number(document.getElementById('dc-pct').value) || 0;
-            const pay = Number(document.getElementById('dc-pay').value) || 0;
+            const pay = parseNominal(document.getElementById('dc-pay').value);
             const disc = Math.round((total * pct) / 100);
             const after = Math.max(0, total - disc);
             const change = pay - after;
@@ -2360,7 +2537,7 @@
                     <div class="space-y-2.5">${list}</div>
                     <form onsubmit="addSavingGoal(event)" class="pt-3 border-t border-slate-100 space-y-2">
                         <input id="sv-name" required placeholder="Nama Target (cth: Sewa Ruko)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
-                        <input id="sv-target" type="number" required placeholder="Target Nominal (Rp)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                        <input id="sv-target" type="text" inputmode="numeric" required placeholder="Target Nominal (cth: 1.500.000)" oninput="formatRibuanInput(this)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold">
                         <button type="submit" class="w-full py-2 rounded-xl theme-btn-primary text-xs font-bold">+ Tambah Target Tabungan</button>
                     </form>
                 </div>
@@ -2374,7 +2551,7 @@
         function addSavingGoal(e) {
             e.preventDefault();
             if (!state.savings) state.savings = [];
-            state.savings.push({ id: 'sv_' + Date.now(), name: document.getElementById('sv-name').value.trim(), target: Number(document.getElementById('sv-target').value) || 100000, current: 0 });
+            state.savings.push({ id: 'sv_' + Date.now(), name: document.getElementById('sv-name').value.trim(), target: parseNominal(document.getElementById('sv-target').value) || 100000, current: 0 });
             saveState(); openSavingsModal(); showToast('Target tabungan ditambahkan!');
         }
 
@@ -2412,10 +2589,10 @@
             openModal('Kalkulator BEP (Balik Modal)', `
                 <div class="space-y-3 text-sm">
                     <div class="grid grid-cols-1 gap-2">
-                        <div><label class="text-xs text-slate-500">Total Biaya Tetap / Modal Harian (Rp)</label><input id="bep-fixed" type="number" value="200000" oninput="calcBEP()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
+                        <div><label class="text-xs text-slate-500">Total Biaya Tetap / Modal Harian (Rp)</label><input id="bep-fixed" type="text" inputmode="numeric" value="200.000" oninput="formatRibuanInput(this);calcBEP()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
                         <div class="grid grid-cols-2 gap-2">
-                            <div><label class="text-xs text-slate-500">Harga Jual / Cup</label><input id="bep-price" type="number" value="15000" oninput="calcBEP()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
-                            <div><label class="text-xs text-slate-500">HPP / Cup</label><input id="bep-var" type="number" value="7000" oninput="calcBEP()" class="w-full px-3 py-2 rounded-xl border border-slate-200"></div>
+                            <div><label class="text-xs text-slate-500">Harga Jual / Cup</label><input id="bep-price" type="text" inputmode="numeric" value="15.000" oninput="formatRibuanInput(this);calcBEP()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
+                            <div><label class="text-xs text-slate-500">HPP / Cup</label><input id="bep-var" type="text" inputmode="numeric" value="7.000" oninput="formatRibuanInput(this);calcBEP()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"></div>
                         </div>
                     </div>
                     <div id="bep-result" class="p-4 rounded-2xl theme-bg-soft space-y-1"></div>
@@ -2471,9 +2648,9 @@
             `);
         }
         function calcBEP() {
-            const fixed = Number(document.getElementById('bep-fixed').value) || 0;
-            const price = Number(document.getElementById('bep-price').value) || 0;
-            const varCost = Number(document.getElementById('bep-var').value) || 0;
+            const fixed = parseNominal(document.getElementById('bep-fixed').value);
+            const price = parseNominal(document.getElementById('bep-price').value);
+            const varCost = parseNominal(document.getElementById('bep-var').value);
             const margin = Math.max(1, price - varCost);
             const cups = Math.ceil(fixed / margin);
             document.getElementById('bep-result').innerHTML = `
